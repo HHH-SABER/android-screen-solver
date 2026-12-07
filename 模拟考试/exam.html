@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>模拟考试</title>
+<style>
+  html, body { margin:0; padding:0; background:#ffffff; color:#111111; overflow:hidden;
+    font-family: "Noto Sans CJK SC", "Source Han Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif; }
+  #app { display:flex; flex-direction:column; height:100vh; }
+  #topbar { flex:0 0 auto; height:46px; display:flex; align-items:center; justify-content:space-between;
+    padding:0 26px; background:#eef1f5; border-bottom:2px solid #cfd6df; font-size:16px; color:#444; }
+  #topbar .idx { font-weight:700; color:#111; font-size:18px; }
+  #topbar .clock { font-variant-numeric: tabular-nums; }
+  #stage { flex:1 1 auto; position:relative; overflow:hidden; }
+  #card { position:absolute; left:0; right:0; top:0; padding:22px 40px 6px; box-sizing:border-box;
+    transform-origin: top center; }
+  .stem { font-size:26px; line-height:1.85; margin:0 0 14px; text-align:justify; color:#000; }
+  .opt { font-size:25px; line-height:1.62; margin:4px 0; color:#000; }
+  .opt b { display:inline-block; width:42px; color:#0b4fc0; }
+  #progress { flex:0 0 auto; height:8px; background:#e2e6ec; }
+  #bar { height:100%; width:0%; background:#1a7f37; }
+  #cover { position:fixed; inset:0; z-index:20; background:#ffffff; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; }
+  #cover .t { font-size:34px; color:#222; }
+  #cover .s { margin-top:18px; font-size:19px; color:#777; }
+  #cover .btn { margin-top:34px; font-size:26px; padding:16px 44px; border-radius:40px;
+    background:#0b62d6; color:#fff; }
+  #done { position:fixed; inset:0; z-index:21; background:#fff; display:none;
+    align-items:center; justify-content:center; font-size:36px; color:#1a7f37; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="topbar">
+    <div>模拟考试 · 招聘笔试真题</div>
+    <div class="idx" id="idx">第 1 / 1 题</div>
+    <div class="clock" id="clock">剩余 --s</div>
+  </div>
+  <div id="stage"><div id="card">
+    <div class="stem" id="stem"></div>
+    <div id="opts"></div>
+  </div></div>
+  <div id="progress"><div id="bar"></div></div>
+</div>
+<div id="cover">
+  <div class="t">模拟考试 · 招聘笔试真题</div>
+  <div class="s">点击开始，每题 49 秒自动切换到下一题</div>
+  <div class="btn" id="startBtn">点击开始</div>
+</div>
+<div id="done">考试结束</div>
+<script>
+const P = new URLSearchParams(location.search);
+const SECS = parseInt(P.get('secs') || '49', 10);
+const FROM = parseInt(P.get('from') || '1', 10);
+const COUNT = parseInt(P.get('count') || '0', 10);
+
+let qs = [], idx = 0, elapsed = 0, timer = null, deadline = 0;
+
+function mark(ev) {
+  const q = qs[idx] ? qs[idx].no : '';
+  fetch(`/mark?ev=${encodeURIComponent(ev)}&q=${q}&i=${idx + 1}&t=${Date.now()}`, {cache:'no-store'}).catch(()=>{});
+}
+
+function fit() {
+  const stage = document.getElementById('stage');
+  const card = document.getElementById('card');
+  card.style.transform = 'scale(1)';
+  const natural = card.scrollHeight;
+  const avail = stage.clientHeight - 6;
+  if (!natural || !avail) return;
+  const s = Math.min(1, avail / natural);
+  card.style.transform = `scale(${s.toFixed(3)})`;
+}
+
+function render() {
+  const q = qs[idx];
+  if (!q) return;
+  document.getElementById('idx').textContent = `第 ${idx + 1} / ${qs.length} 题`;
+  document.getElementById('stem').textContent = q.no + '. ' + q.stem;
+  const box = document.getElementById('opts');
+  box.innerHTML = '';
+  ['A','B','C','D'].forEach((k, i) => {
+    const d = document.createElement('div');
+    d.className = 'opt';
+    d.innerHTML = `<b>${k}.</b>${q.options[i] || ''}`;
+    box.appendChild(d);
+  });
+  fit();
+  deadline = Date.now() + SECS * 1000;
+  elapsed = 0;
+  document.getElementById('clock').textContent = `剩余 ${SECS}s`;
+  document.getElementById('bar').style.width = '0%';
+  mark('show');
+}
+
+function tick() {
+  const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+  elapsed = SECS - left;
+  document.getElementById('clock').textContent = `剩余 ${left}s`;
+  document.getElementById('bar').style.width = (Math.min(1, elapsed / SECS) * 100).toFixed(1) + '%';
+  if (Date.now() >= deadline) next();
+}
+
+function next() {
+  if (idx + 1 >= qs.length) { finish(); return; }
+  idx++;
+  render();
+}
+
+function finish() {
+  clearInterval(timer);
+  mark('finish');
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('done').style.display = 'flex';
+}
+
+async function start() {
+  document.getElementById('cover').style.display = 'none';
+  try { if ('wakeLock' in navigator) await navigator.wakeLock.request('screen'); } catch (e) {}
+  if (document.documentElement.requestFullscreen) {
+    try { await document.documentElement.requestFullscreen(); } catch (e) {}
+  }
+  setTimeout(() => { render(); timer = setInterval(tick, 1000); }, 200);
+}
+
+document.getElementById('startBtn').addEventListener('click', start);
+
+(async () => {
+  qs = await (await fetch('questions.json', {cache:'no-store'})).json();
+  qs = qs.filter(q => q.no >= FROM);
+  if (COUNT > 0) qs = qs.slice(0, COUNT);
+  idx = 0;
+  document.getElementById('idx').textContent = `共 ${qs.length} 题`;
+})();
+</script>
+</body>
+</html>

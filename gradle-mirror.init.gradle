@@ -1,0 +1,31 @@
+import org.gradle.api.initialization.resolve.RepositoriesMode
+
+// 国内构建用的仓库镜像初始化脚本
+// 用法: gradlew <task> -I gradle-mirror.init.gradle
+// 不修改工程内任何文件，仅作用于当次构建
+
+def mirrorUrls = [
+    'https://maven.aliyun.com/repository/google',
+    'https://maven.aliyun.com/repository/public',
+    'https://maven.aliyun.com/repository/gradle-plugin'
+]
+
+settingsEvaluated { settings ->
+    settings.pluginManagement.repositories.clear()
+    mirrorUrls.each { u ->
+        settings.pluginManagement.repositories.maven { url = u }
+    }
+    settings.pluginManagement.repositories.gradlePluginPortal()
+    settings.pluginManagement.repositories.google()
+    settings.pluginManagement.repositories.mavenCentral()
+
+    def drm = settings.dependencyResolutionManagement
+    drm.repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    drm.repositories.clear()
+    mirrorUrls.each { u ->
+        drm.repositories.maven { url = u }
+    }
+    drm.repositories.google()
+    drm.repositories.mavenCentral()
+    drm.repositories.maven { url = 'https://jitpack.io' }
+}

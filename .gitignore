@@ -1,0 +1,34 @@
+# 构建产物
+**/build/
+**/.gradle/
+**/.idea/
+**/.kotlin/
+**/.cxx/
+local.properties
+*.iml
+*.hprof
+
+# 安装包与签名
+*.apk
+*.aab
+*.apks
+*.jks
+*.keystore
+
+# 敏感：配置备份/DataStore（含 API Key）
+模拟考试/_backup/
+*.pb
+
+# 日志
+*.log
+
+# 题库原文与截图（版权/隐私，默认不入库）
+模拟考试/questions.json
+模拟考试/*.png
+模拟考试/*.jpg
+
+# 含个人信息的课题文档（本地保留，不入库）
+安卓端屏幕自动解题助手 项目技术方案.docx
+
+# 上游文档截图（约25MB，非代码，不随仓库分发）
+overlay-translator/docs/screenshots/
